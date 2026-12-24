@@ -19,6 +19,15 @@ interface Cart {
 }
 interface Order { order_id: string; restaurant: string; status: string; total: number; eta_minutes: number }
 
+/** API errors arrive as {"error": "..."}; show just the sentence. */
+function readable(message: string): string {
+  try {
+    return JSON.parse(message).error ?? message;
+  } catch {
+    return message;
+  }
+}
+
 export default function Genie({ user, onProfileChange }: { user: Profile; onProfileChange: () => void }) {
   const { messages, sendMessage, status, error } = useChat();
   const [input, setInput] = useState("");
@@ -129,7 +138,7 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
               );
             }))}
             {status === "submitted" && <div className="muted">Genie is thinking…</div>}
-            {error && <div className="error">{error.message}</div>}
+            {error && <div className="error">{readable(error.message)}</div>}
             <div ref={bottom} />
           </div>
           <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input); }}>
