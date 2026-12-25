@@ -126,7 +126,7 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
             )}
             {messages.map((message) => message.parts.map((part: any, i) => {
               if (part.type === "text" && part.text) {
-                return <div key={`${message.id}-${i}`} className={`msg ${message.role}`}>{part.text}</div>;
+                return <div key={`${message.id}-${i}`} className={`msg ${message.role}`}>{part.text.replace(/\*\*|^#+ /gm, "")}</div>;
               }
               if (part.type !== "dynamic-tool") return null;
               const failed = part.state === "output-error" || part.output?.error;

@@ -62,6 +62,7 @@ export function createMcpServer(ctx: shop.Ctx): McpServer {
     },
     outputSchema: {
       city: z.string(),
+      hidden_for_you: z.array(z.object({ name: z.string(), reason: z.string() })),
       restaurants: z.array(z.object({
         restaurant_id: z.string(), name: z.string(), cuisine: z.string(), rating: z.number(),
         price_band: z.number(), fastest_eta_minutes: z.number(),

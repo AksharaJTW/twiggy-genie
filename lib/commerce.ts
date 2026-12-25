@@ -58,9 +58,16 @@ export async function searchRestaurants(ctx: Ctx, filters: SearchFilters = {}) {
   const who = rulesFor(ctx);
   const words = (filters.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const byRestaurant = new Map<string, Dish[]>();
+  // Dishes they asked for by name but must not have, so the reason can be given.
+  const hidden = new Map<string, string>();
   for (const d of dishes) {
-    if (blockReason(d, who)) continue;
-    if (words.length && !words.every((w) => d.name.toLowerCase().includes(w))) continue;
+    const named = !words.length || words.every((w) => d.name.toLowerCase().includes(w));
+    if (!named) continue;
+    const reason = blockReason(d, who);
+    if (reason) {
+      if (words.length && hidden.size < 5) hidden.set(d.name.replace(/ \((?:Regular|Large|Combo|Special)\)$/, ""), reason);
+      continue;
+    }
     if (filters.veg && d.veg_type !== "veg") continue;
     if (filters.max_price && d.price > filters.max_price) continue;
     if (filters.min_spice && d.spice_level < filters.min_spice) continue;
@@ -82,7 +89,10 @@ export async function searchRestaurants(ctx: Ctx, filters: SearchFilters = {}) {
     });
   }
   results.sort((a, b) => b.rating - a.rating || a.fastest_eta_minutes - b.fastest_eta_minutes);
-  return { city: ctx.user.city, restaurants: results.slice(0, Math.min(filters.limit ?? 5, 20)) };
+  return {
+    city: ctx.user.city, restaurants: results.slice(0, Math.min(filters.limit ?? 5, 20)),
+    hidden_for_you: [...hidden].map(([name, reason]) => ({ name, reason })),
+  };
 }
 
 // Inside a transaction, pass its `query` so the lookup runs on the same connection.

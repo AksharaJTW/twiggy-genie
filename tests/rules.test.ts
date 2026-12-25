@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalError, isAffirmative, maxTotalFromText, normalizeAllergens, orderStatus, restrictionsFromText, stricter } from "@/lib/rules";
+import { approvalError, isHinglish, mayReplaceCart, isAffirmative, maxTotalFromText, normalizeAllergens, orderStatus, restrictionsFromText, stricter } from "@/lib/rules";
 
 describe("rules", () => {
   it("maps everyday words to allergen tags", () => {
@@ -51,5 +51,40 @@ describe("approval gate", () => {
   it("reads a price limit but not a time limit", () => {
     expect(maxTotalFromText("something spicy under ₹300 that arrives in under 30 minutes")).toBe(300);
     expect(maxTotalFromText("within 30 minutes")).toBeUndefined();
+  });
+});
+
+describe("phrasings that used to be missed", () => {
+  it("applies a restriction to every item in a list", () => {
+    expect(restrictionsFromText("allergic to peanuts and soy").allergens).toEqual(["peanut", "soy"]);
+    expect(restrictionsFromText("no peanuts, dairy or eggs").allergens).toEqual(["dairy", "egg", "peanut"]);
+    expect(restrictionsFromText("I can't eat gluten, without any dairy").allergens).toEqual(["dairy", "gluten"]);
+    expect(restrictionsFromText("bina dairy wala kuch").allergens).toEqual(["dairy"]);
+  });
+
+  it("does not mistake non-vegetarian for vegetarian", () => {
+    expect(restrictionsFromText("I want non-vegetarian biryani").diet).toBeUndefined();
+    expect(restrictionsFromText("I am not vegetarian").diet).toBeUndefined();
+    expect(restrictionsFromText("I am vegetarian").diet).toBe("veg");
+  });
+
+  it("reads Hinglish and comma price limits", () => {
+    expect(maxTotalFromText("Kuch meetha mangwa do, 200 ke andar")).toBe(200);
+    expect(maxTotalFromText("below ₹2,000")).toBe(2000);
+    expect(maxTotalFromText("not more than 250")).toBe(250);
+    expect(maxTotalFromText("30 minute ke andar")).toBeUndefined();
+  });
+});
+
+describe("chat helpers", () => {
+  it("replaces a cart only when the user agreed", () => {
+    expect(mayReplaceCart("order 12 masala dosas")).toBe(false);
+    expect(mayReplaceCart("yes")).toBe(true);
+    expect(mayReplaceCart("clear the cart and order dosa")).toBe(true);
+  });
+
+  it("spots Hinglish", () => {
+    expect(isHinglish("Kuch meetha mangwa do")).toBe(true);
+    expect(isHinglish("something spicy under 300")).toBe(false);
   });
 });

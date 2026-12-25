@@ -106,6 +106,13 @@ describe("MCP server", () => {
     }
   });
 
+  it("says why a requested dish is hidden", async () => {
+    const { call } = await clientFor({ diet: "veg", allergens: ["peanut"] });
+    const { data } = await call("search_restaurants", { query: "vada pav" });
+    expect(data.restaurants).toEqual([]);
+    expect(data.hidden_for_you).toContainEqual({ name: "Vada Pav", reason: "contains peanut" });
+  });
+
   it("asks again above 2000 rupees", async () => {
     const { call } = await clientFor();
     const dish = await findDish("true");

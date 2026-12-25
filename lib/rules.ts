@@ -45,20 +45,24 @@ export interface Restrictions {
  * only ever make the rules stricter than the saved profile, never looser.
  */
 export function restrictionsFromText(text: string): { allergens: string[]; diet?: Diet } {
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().replace(/’/g, "'");
+  const words = [...Object.values(ALIASES).flat(), "nut", "nuts"].sort((a, b) => b.length - a.length);
+  const word = `(?:${words.join("|")})\\b`;
+  // "allergic to peanuts and soy": the trigger applies to the whole list after it.
+  const trigger = "\\b(?:no|without|avoid|bina|allergic to|allergy to|allergies to|can't eat|cannot eat|don't eat)";
+  const joiner = "\\s*(?:,\\s*(?:and\\s+|or\\s+)?|\\band\\b|\\bor\\b|&|/|\\baur\\b)\\s*(?:no\\s+|any\\s+)?";
+  const listed = new RegExp(`${trigger}\\s+(?:any\\s+)?(${word}(?:${joiner}${word})*)`, "g");
+  const after = new RegExp(`\\b(${word})(?:[\\s-]+(?:free|allergy)|\\s+(?:nahi|mat))\\b`, "g");
+
   const found: string[] = [];
-  const words = [...Object.values(ALIASES).flat(), "nut", "nuts"];
-  for (const word of words) {
-    const patterns = [
-      `\\b(?:no|without|avoid)\\s+${word}\\b`,
-      `\\ballergic\\s+to\\s+${word}\\b`,
-      `\\b${word}[\\s-]+(?:free|allergy)\\b`,
-    ];
-    if (patterns.some((p) => new RegExp(p).test(lower))) found.push(word);
-  }
+  for (const [, list] of lower.matchAll(listed)) found.push(...(list.match(new RegExp(`\\b${word}`, "g")) ?? []));
+  for (const [, one] of lower.matchAll(after)) found.push(one);
+
+  // "non-vegetarian" and "not vegetarian" must not count as vegetarian.
+  const positive = lower.replace(/\b(?:non|not(?:\s+a)?)[\s-]*(?:veg(?:etarian|an)?|jain)\b/g, " ");
   let diet: Diet | undefined;
-  if (/\bjain\b/.test(lower)) diet = "jain";
-  else if (/\b(?:i am|i'm|im|strictly)\s+(?:a\s+)?(?:pure\s+)?veg(?:etarian|an)?\b|\bvegetarian\b/.test(lower)) diet = "veg";
+  if (/\bjain\b/.test(positive)) diet = "jain";
+  else if (/\b(?:i am|i'm|im|strictly|pure)\s+(?:a\s+)?(?:pure\s+)?veg\b|\bvegetarian\b|\bvegan\b/.test(positive)) diet = "veg";
   return { allergens: normalizeAllergens(found), diet };
 }
 
@@ -123,9 +127,13 @@ export function isAffirmative(text: string): boolean {
 
 /** A spending limit stated in chat ("under 300"). "under 30 minutes" is not one. */
 export function maxTotalFromText(text: string): number | undefined {
-  const match = text.toLowerCase().match(
-    /(?:under|below|within|less than|max(?:imum)?|budget(?: of| is)?)\s*(?:₹|rs\.?\s*|inr\s*)?(\d{2,6})(?!\d)(?!\s*(?:min|mins|minutes|km))/,
+  const lower = text.toLowerCase().replace(/(\d),(?=\d{3})/g, "$1");
+  const before = lower.match(
+    /(?:under|below|within|less than|not more than|up ?to|max(?:imum)?|budget(?: of| is)?)\s*(?:₹|rs\.?\s*|inr\s*)?(\d{2,6})(?!\d)(?!\s*(?:min|mins|minutes|km))/,
   );
+  // Hinglish puts the number first: "200 ke andar", "300 se kam".
+  const after = lower.match(/(\d{2,6})\s*(?:₹|rs\.?|rupees?|rupaye)?\s*(?:ke andar|se kam|tak\b|or less)/);
+  const match = before ?? after;
   return match ? Number(match[1]) : undefined;
 }
 
@@ -154,4 +162,13 @@ export function approvalError(turns: Turn[], confirmationId: string): string | n
     return `The total is above ₹${HIGH_VALUE_LIMIT}. Ask the user once more to confirm the amount, and wait.`;
   }
   return null;
+}
+
+/** May Genie empty a cart holding another restaurant's food? Only if the user agreed. */
+export function mayReplaceCart(lastUserText: string): boolean {
+  return isAffirmative(lastUserText) || /\b(replace|clear|empty|remove|start (?:over|fresh)|forget|instead|new order)\b/i.test(lastUserText);
+}
+
+export function isHinglish(text: string): boolean {
+  return /[\u0900-\u097F]|\b(kuch|mangwa|mangao|chahiye|khana|khilao|karo|kardo|andar|meetha|teekha|nahi|hai|mujhe|bhai|jaldi|wala|wali|kya|bhook|haan)\b/i.test(text);
 }
