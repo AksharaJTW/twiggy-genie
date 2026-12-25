@@ -4,6 +4,13 @@ import { useChat } from "@ai-sdk/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ProfileFields, readProfile, type Profile } from "./AuthForm";
 
+const TOOL_LABELS: Record<string, string> = {
+  search_restaurants: "Searching restaurants", get_menu: "Reading the menu", add_to_cart: "Updating your cart",
+  view_cart: "Checking your cart", preview_order: "Preparing the preview", place_order: "Placing the order",
+  track_order: "Tracking your order", cancel_order: "Cancelling the order",
+};
+const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+
 const SUGGESTIONS = [
   "Something spicy under ₹300 in 30 minutes",
   "What should I eat right now?",
@@ -68,6 +75,11 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
     if (text) window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
   }, [status, messages]);
 
+  // Offer one-tap answers when the latest reply is a preview waiting for a yes.
+  const lastParts: any[] = messages.at(-1)?.role === "assistant" ? messages.at(-1)!.parts : [];
+  const worked = (name: string) => lastParts.some((p) => p.toolName === name && p.output && !p.output.error);
+  const awaitingYes = status === "ready" && !!cart?.items.length && worked("preview_order") && !worked("place_order");
+
   function send(text: string) {
     if (!text.trim() || busy) return;
     sendMessage({ text });
@@ -111,8 +123,10 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
   return (
     <>
       <header>
-        <h1>Twiggy Genie</h1>
-        <span className="muted">{user.city} · {user.diet}{user.allergens.length ? ` · no ${user.allergens.join(", ")}` : ""}</span>
+        <h1><span className="logo" aria-hidden>🧞</span>Twiggy Genie</h1>
+        <span className="tag">📍 {user.city}</span>
+        <span className="tag">{user.diet === "nonveg" ? "non-veg" : user.diet}</span>
+        {!!user.allergens.length && <span className="tag warn">no {user.allergens.join(", ").replaceAll("_", " ")}</span>}
         <button className="ghost" onClick={() => setEditing(!editing)}>Profile</button>
         <button className="ghost" onClick={logout}>Log out</button>
       </header>
@@ -120,8 +134,13 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
         <section className="card chat">
           <div className="log" aria-live="polite">
             {!messages.length && (
-              <div className="chips">
-                {SUGGESTIONS.map((s) => <button key={s} className="ghost" onClick={() => send(s)}>{s}</button>)}
+              <div className="welcome">
+                <span className="logo" aria-hidden>🧞</span>
+                <h2>What are you craving?</h2>
+                <p className="muted">I only suggest food that fits your diet and allergies, and never order without your yes.</p>
+                <div className="suggestions">
+                  {SUGGESTIONS.map((s) => <button key={s} className="ghost" onClick={() => send(s)}>{s}</button>)}
+                </div>
               </div>
             )}
             {messages.map((message) => message.parts.map((part: any, i) => {
@@ -131,13 +150,19 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
               if (part.type !== "dynamic-tool") return null;
               const failed = part.state === "output-error" || part.output?.error;
               return (
-                <details key={`${message.id}-${i}`} className="tool">
-                  <summary>{failed ? "⚠" : part.state === "output-available" ? "✓" : "…"} {part.toolName}</summary>
-                  <pre>{JSON.stringify({ input: part.input, output: part.output ?? part.errorText }, null, 2)}</pre>
+                <details key={`${message.id}-${i}`} className={`tool ${failed ? "failed" : part.state === "output-available" ? "done" : ""}`}>
+                  <summary><b>{failed ? "!" : part.state === "output-available" ? "✓" : "…"}</b> {TOOL_LABELS[part.toolName] ?? part.toolName}</summary>
+                  <pre>{part.toolName + " " + JSON.stringify({ input: part.input, output: part.output ?? part.errorText }, null, 2)}</pre>
                 </details>
               );
             }))}
-            {status === "submitted" && <div className="muted">Genie is thinking…</div>}
+            {awaitingYes && (
+              <div className="confirm">
+                <button onClick={() => send("Yes, place it")}>Yes, place it</button>
+                <button className="ghost" onClick={() => send("No, don't place it")}>Not now</button>
+              </div>
+            )}
+            {status === "submitted" && <div className="typing" aria-label="Genie is thinking"><span /><span /><span /></div>}
             {error && <div className="error">{readable(error.message)}</div>}
             <div ref={bottom} />
           </div>
@@ -158,20 +183,25 @@ export default function Genie({ user, onProfileChange }: { user: Profile; onProf
             </form>
           )}
           <div className="card">
-            <h2>Cart {cart?.restaurant && <span className="muted">· {cart.restaurant.name}</span>}</h2>
-            {!cart?.items.length && <p className="muted">Empty.</p>}
+            <h2>🛒 Cart {cart?.restaurant && <span className="muted">· {cart.restaurant.name}</span>}</h2>
+            {!cart?.items.length && <p className="muted">Nothing here yet.</p>}
             {cart?.items.map((item) => (
               <div className="row" key={item.dish_id}><span>{item.qty} × {item.name}</span><span>₹{item.line_total}</span></div>
             ))}
             {!!cart?.items.length && (
-              <div className="row"><strong>Total · about {cart.eta_minutes} min</strong><strong>₹{cart.total}</strong></div>
+              <div className="row total"><strong>Total · about {cart.eta_minutes} min</strong><strong>₹{cart.total}</strong></div>
             )}
           </div>
           {order && (
             <div className="card">
-              <h2>Latest order</h2>
+              <h2>🛵 Latest order</h2>
               <div className="row"><span>{order.restaurant}</span><span>₹{order.total}</span></div>
-              <div className="row"><strong>{order.status.replaceAll("_", " ")}</strong><span className="muted">ETA {order.eta_minutes} min</span></div>
+              {order.status !== "CANCELLED" && (
+                <div className="steps" aria-hidden>
+                  {STAGES.map((stage, i) => <i key={stage} className={i <= STAGES.indexOf(order.status) ? "on" : ""} />)}
+                </div>
+              )}
+              <div className="row"><span className="status">{order.status.replaceAll("_", " ").toLowerCase()}</span><span className="muted">ETA {order.eta_minutes} min</span></div>
               {["PLACED", "ACCEPTED"].includes(order.status) && (
                 <button className="ghost" onClick={async () => { await fetch(`/api/orders/${order.order_id}`, { method: "DELETE" }); refresh(); }}>
                   Cancel order

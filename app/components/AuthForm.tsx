@@ -70,6 +70,10 @@ export default function AuthForm({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="auth card">
+      <div className="brandline">
+        <span className="logo" aria-hidden>🧞</span>
+        <div><strong>Twiggy Genie</strong><div className="muted">Food that fits you, ordered by chat</div></div>
+      </div>
       <h2>{signup ? "Create your Twiggy account" : "Log in to Twiggy Genie"}</h2>
       <form onSubmit={submit}>
         <label htmlFor="email">Email</label>
