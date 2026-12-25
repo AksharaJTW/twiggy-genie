@@ -29,7 +29,7 @@ export function turnsFrom(messages: UIMessage[]): Turn[] {
 }
 
 export function pickModel(): LanguageModel {
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(process.env.LLM_MODEL || "gemini-3.5-flash");
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(process.env.LLM_MODEL || "gemini-3.5-flash-lite");
   if (process.env.GROQ_API_KEY) return groq(process.env.LLM_MODEL || "openai/gpt-oss-120b");
   throw new AppError("No LLM key configured. Set GOOGLE_GENERATIVE_AI_API_KEY or GROQ_API_KEY.", 503);
 }
