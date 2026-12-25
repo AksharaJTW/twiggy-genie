@@ -46,15 +46,15 @@ Use the token as a bearer token against `http://localhost:3000/mcp` (Streamable 
 |---|---|
 | M1 auth and profile | Built |
 | M2 commerce API and order simulator | Built, tested |
-| M3 MCP server (8 tools) | Built, tested with the MCP SDK client; not yet tried in Claude Desktop, Cursor or Inspector |
+| M3 MCP server (8 tools) | Built; tested with the MCP SDK client and MCP Inspector against the live site |
 | M4 Genie agent | Built, tried with a real model |
 | M5 guardrails in code | Built, tested |
 | M6 eval script | Built; 40 intents run |
 | G3 live tracking | Built, checked in a browser |
 | G1 streaming and tool trace, G2 past orders | Built, tried locally |
-| Bonus: voice, Hinglish, time-of-day suggestions | Built; Hinglish tried, voice tried locally |
+| Bonus: voice, Hinglish, time-of-day suggestions | Built; Hinglish and voice tried |
 | ARCHITECTURE.md | Written |
-| Deployment | Not done yet |
+| Deployment | Live at https://twiggy-genie-six-gilt.vercel.app |
 
 ## AI usage log
 

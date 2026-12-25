@@ -15,7 +15,8 @@ const cart = {
     dish_id: z.string(), name: z.string(), qty: z.number(), price: z.number(), line_total: z.number(),
   })),
   total: z.number(),
-  eta_minutes: z.number().nullable(),
+  // Left out when the cart is empty, so the schema stays a plain number.
+  eta_minutes: z.number().optional(),
 };
 const order = {
   order_id: z.string(), restaurant: z.string(), status: z.string(),

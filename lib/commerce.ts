@@ -152,7 +152,7 @@ function cartView(ctx: Ctx, lines: Line[], restaurant: Restaurant | null) {
     restaurant: restaurant ? { restaurant_id: restaurant.id, name: restaurant.name } : null,
     items: lines.map((l) => ({ dish_id: l.id, name: l.name, qty: l.qty, price: l.price, line_total: l.price * l.qty })),
     total: totalOf(lines),
-    eta_minutes: restaurant ? etaMinutes(Math.max(...lines.map((l) => l.prep_minutes)), restaurant, ctx.user) : null,
+    eta_minutes: restaurant ? etaMinutes(Math.max(...lines.map((l) => l.prep_minutes)), restaurant, ctx.user) : undefined,
   };
 }
 

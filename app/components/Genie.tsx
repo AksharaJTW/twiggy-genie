@@ -22,7 +22,7 @@ interface Cart {
   restaurant: { name: string } | null;
   items: { dish_id: string; name: string; qty: number; line_total: number }[];
   total: number;
-  eta_minutes: number | null;
+  eta_minutes?: number;
 }
 interface Order { order_id: string; restaurant: string; status: string; total: number; eta_minutes: number }
 
