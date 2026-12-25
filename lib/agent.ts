@@ -87,12 +87,21 @@ export async function prepareAgent(user: User, turns: Turn[]) {
     return result.isError ? { error: result.content[0].text as string } : result.structuredContent;
   };
 
+  // The model may ask for several tools at once. They run one at a time, in order,
+  // so a preview never overlaps the cart change it is meant to show.
+  let queue: Promise<unknown> = Promise.resolve();
+  const inOrder = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work, work);
+    queue = next;
+    return next;
+  };
+
   const tools: ToolSet = {};
   for (const tool of (await client.listTools()).tools) {
     tools[tool.name] = dynamicTool({
       description: tool.description,
       inputSchema: jsonSchema(tool.inputSchema as any),
-      execute: async (input) => {
+      execute: (input) => inOrder(async () => {
         const args = { ...(input as Record<string, unknown>) };
         // Without the user's agreement the flag is dropped, so the service asks only
         // if the cart really holds another restaurant's food.
@@ -103,7 +112,7 @@ export async function prepareAgent(user: User, turns: Turn[]) {
           if (problem) return { error: problem };
         }
         return call(tool.name, args);
-      },
+      }),
     });
   }
 

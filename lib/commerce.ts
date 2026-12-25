@@ -147,16 +147,19 @@ async function assertOrderable(ctx: Ctx, lines: Line[], query?: Query): Promise<
   return restaurant;
 }
 
-export async function viewCart(ctx: Ctx) {
-  const db = await getDb();
-  const lines = await cartLines(db.query, ctx.user.id);
-  const restaurant = lines.length ? await restaurantById(lines[0].restaurant_id) : null;
+function cartView(ctx: Ctx, lines: Line[], restaurant: Restaurant | null) {
   return {
     restaurant: restaurant ? { restaurant_id: restaurant.id, name: restaurant.name } : null,
     items: lines.map((l) => ({ dish_id: l.id, name: l.name, qty: l.qty, price: l.price, line_total: l.price * l.qty })),
     total: totalOf(lines),
     eta_minutes: restaurant ? etaMinutes(Math.max(...lines.map((l) => l.prep_minutes)), restaurant, ctx.user) : null,
   };
+}
+
+export async function viewCart(ctx: Ctx) {
+  const db = await getDb();
+  const lines = await cartLines(db.query, ctx.user.id);
+  return cartView(ctx, lines, lines.length ? await restaurantById(lines[0].restaurant_id) : null);
 }
 
 /** Set a dish's quantity (0 removes it). A cart holds one restaurant at a time. */
@@ -214,7 +217,7 @@ export async function previewOrder(ctx: Ctx, maxTotal?: number) {
     );
   }
   return {
-    confirmation_id: confirmationId, expires_at: expiresAt, ...(await viewCart(ctx)),
+    confirmation_id: confirmationId, expires_at: expiresAt, ...cartView(ctx, lines, restaurant),
     deliver_to: { address: ctx.user.address, city: ctx.user.city },
     needs_high_value_confirmation: total > HIGH_VALUE_LIMIT, warnings,
   };

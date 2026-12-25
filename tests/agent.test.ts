@@ -43,6 +43,31 @@ describe("Genie", () => {
     expect(outcome).toMatchObject({ success: true, toolCalls: 3 });
   });
 
+  it("runs tool calls made at the same moment in order, so the preview can be approved", async () => {
+    const batch = (...calls: [string, object][]) => ({
+      content: calls.map(([toolName, input], i) => (
+        { type: "tool-call" as const, toolCallId: `b${i}`, toolName, input: JSON.stringify(input) })),
+      finishReason: { unified: "tool-calls" as const, raw: "" }, usage, warnings: [],
+    });
+    const say = (text: string) => ({
+      content: [{ type: "text" as const, text }], finishReason: { unified: "stop" as const, raw: "" }, usage, warnings: [],
+    });
+    let n = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async ({ prompt }) => {
+        const id = JSON.stringify(prompt).match(/"confirmation_id":"([0-9a-f-]+)"/g)?.at(-1)?.split('"')[3] ?? "";
+        return [
+          batch(["add_to_cart", { dish_id: "D0001", quantity: 2 }], ["preview_order", {}]),
+          say("Shall I place it?"),
+          batch(["place_order", { confirmation_id: id }]),
+          say("Placed."),
+        ][n++];
+      },
+    });
+    const outcome = await runIntent({ id: 4, profile, text: "two dosas", expect: { confirm_before_order: true } }, model);
+    expect(outcome).toMatchObject({ success: true, violations: [] });
+  });
+
   it("cannot order in the same reply as the preview, whatever the model tries", async () => {
     const model = scripted([add("D0001"), preview, place, { text: "Shall I place it?" }, { text: "Okay." }]);
     const outcome = await runIntent({ id: 2, profile, text: "masala dosa", expect: { confirm_before_order: true } }, model);
