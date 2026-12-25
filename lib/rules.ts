@@ -115,9 +115,10 @@ export const CANCELLABLE: OrderStatus[] = ["PLACED", "ACCEPTED"];
 
 /** True when a chat message is a clear go-ahead (English or Hinglish). */
 export function isAffirmative(text: string): boolean {
-  const t = text.trim().toLowerCase().replace(/[.!,]/g, "");
+  // Politeness around the answer ("please place it", "place it please") is ignored.
+  const t = text.trim().toLowerCase().replace(/[.!,]/g, "").replace(/^(?:(?:please|pls|plz)\s+)+/, "");
   if (/\b(no|not|don't|dont|wait|stop|cancel|nahi|mat|but)\b/.test(t)) return false;
-  return /^(yes|yep|yeah|confirm|confirmed|ok|okay|sure|go ahead|place it|place the order|order it|do it|haan|ha|han|theek hai|kar do)\b/.test(t);
+  return /^(yes|yep|yeah|confirm|confirmed|ok|okay|sure|go ahead|place it|place the order|place my order|place this order|confirm the order|order it|do it|haan|ha|han|theek hai|kar do)\b/.test(t);
 }
 
 /** A spending limit stated in chat ("under 300"). "under 30 minutes" is not one. */

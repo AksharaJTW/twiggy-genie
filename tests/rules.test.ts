@@ -18,8 +18,8 @@ describe("rules", () => {
   });
 
   it("recognises a clear yes and nothing else", () => {
-    for (const yes of ["yes", "Yes, place it", "go ahead", "haan"]) expect(isAffirmative(yes)).toBe(true);
-    for (const no of ["no", "yes but make it two", "wait", "add one more", "nahi"]) expect(isAffirmative(no)).toBe(false);
+    for (const yes of ["yes", "Yes, place it", "go ahead", "haan", "Please please place the order.", "pls confirm"]) expect(isAffirmative(yes)).toBe(true);
+    for (const no of ["no", "yes but make it two", "wait", "add one more", "nahi", "please don't place it", "please make it two"]) expect(isAffirmative(no)).toBe(false);
   });
 
   it("moves orders through the lifecycle with time", () => {
