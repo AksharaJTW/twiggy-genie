@@ -63,3 +63,4 @@ Use the token as a bearer token against `http://localhost:3000/mcp` (Streamable 
 - 24 Dec: Claude Code wrote the eval script, agent tests and ARCHITECTURE.md.
 - 25 Dec: Claude Code tested the app in a browser, fixed chat parsing and cart bugs, ran the evals and
   tested the Neon database.
+- 25 Dec: Claude Code restyled the web page and updated the docs.

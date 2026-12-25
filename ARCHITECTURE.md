@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-  A[Claude, Cursor, other MCP clients] -->|Streamable HTTP, bearer token| M[/mcp/]
-  W[Genie web page] -->|session cookie| C[/api/chat: Genie agent/]
-  W -->|session cookie| R[/REST API/]
+  A[Claude, Cursor, other MCP clients] -->|Streamable HTTP, bearer token| M["/mcp route"]
+  W[Genie web page] -->|session cookie| C["/api/chat: Genie agent"]
+  W -->|session cookie| R["REST API"]
   C -->|in-memory MCP| S[MCP server: 8 tools]
   M --> S
   S --> K[Commerce service]
@@ -16,7 +16,8 @@ flowchart LR
   C --> L[LLM]
 ```
 
-One Next.js application holds all three pieces, so there is one thing to deploy.
+One Next.js application holds all three pieces, so there is one thing to deploy. It runs on Vercel
+(Singapore region) next to a Neon Postgres database. Locally, without `DATABASE_URL`, an embedded Postgres is used.
 
 | File | Job |
 |---|---|
@@ -25,6 +26,8 @@ One Next.js application holds all three pieces, so there is one thing to deploy.
 | `lib/mcp.ts` | The eight MCP tools with typed schemas |
 | `lib/agent.ts` | Genie: prompt, MCP client, approval gate |
 | `lib/auth.ts` | Passwords, tokens, profiles |
+| `lib/db.ts` | One query interface over Neon or the embedded database |
+| `lib/evaluate.ts`, `scripts/eval.ts` | Run the sample intents and judge them by what the shop actually did |
 | `app/` | HTTP routes and the web page |
 
 ## Data model
@@ -43,11 +46,17 @@ One Next.js application holds all three pieces, so there is one thing to deploy.
 2. **Rules are re-checked** on add, preview and place: allergens, diet, open restaurant, city.
 3. **Above ₹2,000** `place_order` also needs `confirm_high_value`; Genie additionally requires two yeses.
 4. **Genie waits for yes.** It cannot place an order unless a clear yes arrived after the preview was shown.
-5. **Restrictions said in chat** ("no peanuts") are detected in code and can only tighten the profile.
-6. **Prompt injection:** restaurant descriptions are never read out of the database, so they never reach a model.
+5. **A preview shows exactly what its id covers.** Both come from one snapshot of the cart, and Genie runs tool
+   calls one at a time. (The model once changed the cart and previewed it at the same moment, so "yes" failed.)
+6. **A cart is never silently emptied.** Genie drops `replace_cart` unless the user agreed.
+7. **Restrictions said in chat** ("no peanuts") are detected in code and can only tighten the profile.
+8. **Prompt injection:** restaurant descriptions are never read out of the database, so they never reach a model.
 
 ## Trade-offs and limits
 
+- MCP is stateless: each request is authenticated and served alone, which suits serverless hosting.
+- Search filters in application code after loading one city's dishes. That is fine for 3,000 dishes; a much larger
+  catalogue should filter in SQL.
 - External MCP clients talk to their own user, so the server cannot see the "yes". It enforces the preview step
   and the high-value flag, and relies on the client to ask.
 - Order status is computed from elapsed time, so no background worker is needed.
